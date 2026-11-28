@@ -26,5 +26,5 @@ def calculate_eer(genuine, imposter):
     i = np.argmin(np.abs(far - frr))
     eer = (far[i] + frr[i]) / 2
     return eer, thresholds[i]
-genuine  = [0.1, 0.05, 0.1]    # distanțe mici
-imposter = [0.9, 0.95, 0.9]    # distanțe mari
+genuine  = [0.1, 0.05, 0.1]    
+imposter = [0.9, 0.95, 0.9]    
