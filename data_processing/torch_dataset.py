@@ -3,7 +3,7 @@ from torch.utils.data import Dataset
 
 class ECGDataset(Dataset):
     def __init__(self, X, y):
-        # conversie O DATĂ + canalul + tipurile, toate aici
+        # convert ONCE here: add the channel axis and set the dtypes
         self.X = torch.tensor(X, dtype=torch.float32).unsqueeze(1)  # (N, 500) → (N, 1, 500)
         self.y = torch.tensor(y, dtype=torch.long)                  # (N,)
 

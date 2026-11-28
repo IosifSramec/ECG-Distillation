@@ -97,5 +97,5 @@ if __name__ == "__main__":
 
     X_val,  ids_val  = extract_beats_from_records(val_probe)
     X_test, ids_test = extract_beats_from_records(test_probe)   
-    print(X_train.shape)        # (N, 500) — N în mii
-    print(len(set(y_train)))    # 64 — numărul de persoane/clase
+    print(X_train.shape)        # (N, 500), N in the thousands
+    print(len(set(y_train)))    # 64 = number of persons (classes)
