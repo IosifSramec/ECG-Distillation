@@ -9,4 +9,4 @@ description = "ECG biometric encoder on ECG-ID: baseline and compression study"
 requires-python = ">=3.9"
 
 [tool.setuptools.packages.find]
-include = ["data_processing*", "model*", "evaluation*", "experiments*"]
+include = ["data_processing*", "model*", "evaluation*", "compression*", "experiments*"]

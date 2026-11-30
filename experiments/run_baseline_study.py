@@ -16,7 +16,8 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
-from scipy import stats
+
+from evaluation.statistics import split_level_ci
 
 SPLIT_SEEDS = [1, 2, 3, 4, 5]
 MODEL_SEEDS = [0, 1, 2]
@@ -35,19 +36,6 @@ def run_one(split_seed, model_seed, threads):
     print(out.stdout.strip().splitlines()[-1], flush=True)
     with open(Path("runs") / run / "results.json") as f:
         return json.load(f)
-
-
-def split_level_ci(values, n_splits, n_boot=10000, seed=0):
-    """
-    95% CIs of the mean when runs are grouped by split. Seeds of the same split are NOT independent
-    (they share the test persons), so the independent units are the split means, not the single runs.
-    Returns (t-interval, cluster bootstrap percentile interval), both over the n_splits split means.
-    """
-    split_means = np.asarray(values).reshape(n_splits, -1).mean(axis=1)
-    half = stats.t.ppf(0.975, n_splits - 1) * split_means.std(ddof=1) / np.sqrt(n_splits)
-    rng = np.random.default_rng(seed)
-    boot = rng.choice(split_means, size=(n_boot, n_splits), replace=True).mean(axis=1)
-    return (split_means.mean() - half, split_means.mean() + half), tuple(np.percentile(boot, [2.5, 97.5]))
 
 
 def main():

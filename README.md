@@ -14,10 +14,11 @@ so run them from there.
 data/ecgiddb/            ECG-ID dataset (local, not in git)
 data_processing/         from raw records to beats and datasets
 model/                   network architecture
-evaluation/              metrics and evaluation protocol
+evaluation/              metrics, evaluation protocol and statistics
+compression/             compression methods (quantization, ...)
 experiments/             runnable scripts: splits, training, 15-run study
 splits/                  saved splits (JSON): which person is in train/val/test
-results/baseline/        aggregated baseline results (in git)
+results/<study>/         aggregated results of each study (in git)
 runs/                    one folder per run: model, curves, history (not in git)
 ```
 
@@ -41,6 +42,12 @@ runs/                    one folder per run: model, curves, history (not in git)
 |---|---|
 | `eer.py` | `calculate_eer(genuine, imposter)`: Equal Error Rate on **distances** (small = same person); returns the EER and the threshold. |
 | `evaluate_encoder.py` | Evaluation protocol on unseen persons: template per person = mean of its gallery embeddings, cosine distance probe ↔ templates → EER, beat-level top-1, record-level top-1, prototype loss (val loss). Run directly, it compares baselines without training (random, raw beat, PCA). |
+| `statistics.py` | Split-level statistics: CIs over the 5 split means (t-interval + cluster bootstrap) and the paired comparison compressed vs baseline (delta per run, paired t-test on the split-level deltas). |
+
+### compression/
+| File | What it does |
+|---|---|
+| `quantization.py` | Post-training static int8 quantization (PyTorch FX, qnnpack backend): fuses Conv+BN+ReLU, calibrates on train beats, converts to int8. Optional `float_layers` keep chosen layers in float32 (mixed precision). Also size helpers (weight bytes, saved file size) and the float-vs-int8 embedding fidelity (cosine). |
 
 ### experiments/
 | File | What it does |
@@ -48,6 +55,7 @@ runs/                    one folder per run: model, curves, history (not in git)
 | `make_splits.py` | Generates `splits/split_seed1..5.json` (5 different partitions of the persons, 64/13/13). |
 | `train_baseline.py` | One run with the fixed protocol: Adam, lr 1e-3 with cosine decay, 50 epochs, the last epoch is kept. Logs train loss, val loss and val EER every epoch, then evaluates once on test → `runs/<run>/{model.pt, results.json, history.csv, curves.png}`. |
 | `run_baseline_study.py` | 5 splits × 3 seeds = 15 runs in parallel, then the test summary with confidence intervals over the 5 split means → `results/baseline/runs.csv`, `results/baseline/summary.txt`. `--summary-only` only rebuilds the summary. |
+| `run_quantization_study.py` | Int8 PTQ of the 15 baseline models (no retraining), two variants: all layers int8, and first conv block kept in float32. Paired comparison with the float32 models on the same test persons → `results/quantization/runs.csv`, `results/quantization/summary.txt`. |
 
 ### splits/
 - `split_seed42.json`: tuning split (used to choose the lr and the number of epochs).
@@ -60,6 +68,7 @@ runs/                    one folder per run: model, curves, history (not in git)
 .venv/bin/python -m experiments.train_baseline --split splits/split_seed1.json --seed 0
 .venv/bin/python -m experiments.run_baseline_study            # 15 runs + summary
 .venv/bin/python -m experiments.run_baseline_study --summary-only
+.venv/bin/python -m experiments.run_quantization_study        # int8 PTQ of the 15 models
 .venv/bin/python -m evaluation.evaluate_encoder               # baselines without training
 ```
 
