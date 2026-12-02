@@ -6,10 +6,12 @@ Size of the embedding network:
   float32           weights  104.2 KiB (reference) | saved file  112.3 KiB
   int8_full         weights   26.6 KiB (3.92x smaller) | saved file   33.4 KiB
   int8_first_float  weights   26.9 KiB (3.87x smaller) | saved file   33.1 KiB
+  int8_first_fp16   weights   26.7 KiB (3.91x smaller) | saved file   32.9 KiB
 
 float32           EER  9.58% [6.62%, 13.98%] | top1_beat 83.95% [73.24%, 90.86%] | top1_record 91.54% [80.83%, 98.18%] | cos(float, int8) 1.0000
 int8_full         EER  9.37% [6.82%, 12.48%] | top1_beat 84.97% [76.32%, 90.45%] | top1_record 93.20% [85.40%, 98.62%] | cos(float, int8) 0.9569
 int8_first_float  EER  9.55% [6.59%, 13.99%] | top1_beat 83.85% [72.96%, 90.93%] | top1_record 91.54% [80.83%, 98.18%] | cos(float, int8) 0.9987
+int8_first_fp16   EER  9.59% [6.61%, 13.99%] | top1_beat 83.98% [72.93%, 91.00%] | top1_record 91.54% [80.83%, 98.18%] | cos(float, int8) 0.9987
 
 delta EER         int8_full         mean -0.203 pp | 95% CI t [-2.357, +1.952] bootstrap [-1.671, +1.060] pp | p 0.807 | runs worse/better 7/8 | max |delta| 3.24 pp
 delta top1_beat   int8_full         mean +1.014 pp | 95% CI t [-2.150, +4.179] bootstrap [-0.927, +3.057] pp | p 0.424 | runs worse/better 7/6 | max |delta| 6.04 pp
@@ -17,3 +19,6 @@ delta top1_record int8_full         mean +1.651 pp | 95% CI t [-2.537, +5.840] b
 delta EER         int8_first_float  mean -0.023 pp | 95% CI t [-0.134, +0.089] bootstrap [-0.104, +0.031] pp | p 0.606 | runs worse/better 7/7 | max |delta| 0.77 pp
 delta top1_beat   int8_first_float  mean -0.103 pp | 95% CI t [-0.528, +0.322] bootstrap [-0.396, +0.140] pp | p 0.539 | runs worse/better 6/7 | max |delta| 0.92 pp
 delta top1_record int8_first_float  mean +0.000 pp | 95% CI t [-0.000, +0.000] bootstrap [+0.000, +0.000] pp | p 1.000 | runs worse/better 1/1 | max |delta| 2.08 pp
+delta EER         int8_first_fp16   mean +0.010 pp | 95% CI t [-0.027, +0.046] bootstrap [-0.012, +0.036] pp | p 0.506 | runs worse/better 9/6 | max |delta| 0.77 pp
+delta top1_beat   int8_first_fp16   mean +0.021 pp | 95% CI t [-0.437, +0.479] bootstrap [-0.307, +0.253] pp | p 0.903 | runs worse/better 6/5 | max |delta| 0.92 pp
+delta top1_record int8_first_fp16   mean +0.000 pp | 95% CI t [-0.000, +0.000] bootstrap [+0.000, +0.000] pp | p 1.000 | runs worse/better 1/1 | max |delta| 2.08 pp

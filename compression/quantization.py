@@ -12,7 +12,8 @@ libraries (ESP-NN, CMSIS-NN). The x86 backend reduces activations to 7 bits (red
 on some desktop CPUs); for this model that alone destroys the input precision, so it is not representative.
 
 Layers named in float_layers stay in float32 (mixed precision), e.g. "features.0" = the first conv block,
-which sees the raw beat and is the most sensitive to quantization.
+which sees the raw beat and is the most sensitive to quantization. Layers also named in half_layers run in
+float16 instead (half the memory of float32 for those weights and activations).
 """
 import copy
 import io
@@ -44,9 +45,29 @@ class EmbeddingNet(nn.Module):
 
 
 @torch.no_grad()
-def quantize_ptq(encoder, X_calib, float_layers=(), batch_size=256):
+def quantize_ptq(encoder, X_calib, float_layers=(), half_layers=(), batch_size=256):
     """encoder: trained ECGEncoder (float). X_calib: numpy beats (N, 500) from the TRAIN persons.
-    float_layers: module names kept in float32. Returns an int8 EmbeddingNet."""
+    float_layers: module names kept out of int8 (float32).
+    half_layers:  subset of float_layers that runs in float16 instead (weights, input and output in float16).
+    Returns an int8 EmbeddingNet."""
+    assert set(half_layers) <= set(float_layers), "half_layers must also be listed in float_layers"
+    qmodel = _quantize(encoder, X_calib, float_layers, batch_size)
+    for name in half_layers:
+        to_half(qmodel.get_submodule(name))
+    return qmodel
+
+
+def to_half(module):
+    """Run a float module in float16: weights are stored in float16, its input is rounded to float16,
+    and its output is cast back to float32 for the next (int8) layer."""
+    module.half()
+    module.register_forward_pre_hook(lambda m, args: tuple(a.half() for a in args))
+    module.register_forward_hook(lambda m, args, out: out.float())
+    return module
+
+
+@torch.no_grad()
+def _quantize(encoder, X_calib, float_layers, batch_size):
     torch.backends.quantized.engine = BACKEND
     model = EmbeddingNet(copy.deepcopy(encoder)).eval()
     qmap = QConfigMapping().set_global(get_default_qconfig(BACKEND))

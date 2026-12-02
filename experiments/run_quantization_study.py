@@ -4,7 +4,8 @@ Int8 post-training quantization (PTQ) of the 15 baseline models, compared PAIRED
 For every run (split S, seed K):
   - load runs/split_seed<S>_seed<K>/model.pt (float32 baseline, no retraining)
   - calibrate on N_CALIB random beats of the TRAIN persons of split S
-  - quantize to int8 in two variants: all layers int8, and int8 with the first conv block kept in float32
+  - quantize to int8 in three variants: all layers int8, int8 with the first conv block kept in float32,
+    and int8 with the first conv block in float16
   - evaluate float32 and int8 on the same test persons -> delta = int8 - float32
 
 Run:     .venv/bin/python -m experiments.run_quantization_study
@@ -27,7 +28,11 @@ from model.ecg_encoder import ECGEncoder
 SPLIT_SEEDS = [1, 2, 3, 4, 5]
 MODEL_SEEDS = [0, 1, 2]
 N_CALIB = 1000                     # random train beats used for calibration
-VARIANTS = {"int8_full": (), "int8_first_float": ("features.0",)}   # name -> layers kept float32
+VARIANTS = {                       # name -> (layers kept out of int8, of those: layers run in float16)
+    "int8_full": ((), ()),
+    "int8_first_float": (("features.0",), ()),
+    "int8_first_fp16": (("features.0",), ("features.0",)),
+}
 METRICS = ["EER", "top1_beat", "top1_record"]
 OUT = Path("results/quantization")
 
@@ -61,8 +66,8 @@ def main():
             rows.append({"split_seed": s, "model_seed": k, "variant": "float32", "fidelity": 1.0,
                          **{m: res[m] for m in METRICS}})
 
-            for name, float_layers in VARIANTS.items():
-                qmodel = quantize_ptq(encoder, X_calib, float_layers=float_layers)
+            for name, (float_layers, half_layers) in VARIANTS.items():
+                qmodel = quantize_ptq(encoder, X_calib, float_layers=float_layers, half_layers=half_layers)
                 q_fn = make_embed_fn(qmodel)
                 res = evaluate_prepared(q_fn, test)
                 sizes[name] = (weight_bytes(qmodel), serialized_bytes(qmodel))
