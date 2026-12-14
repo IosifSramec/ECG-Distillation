@@ -60,6 +60,7 @@ runs/                    one folder per run: model, curves, history (not in git)
 | `run_quantization_study.py` | Int8 PTQ of the 15 baseline models (no retraining), two variants: all layers int8, and first conv block kept in float32. Paired comparison with the float32 models on the same test persons → `results/quantization/runs.csv`, `results/quantization/summary.txt`. |
 | `run_pruning_study.py` | Pruning of the 15 baseline models at 30/50/70/80/90% sparsity, one-shot and fine-tuned (10 epochs, lr 1e-4), plus the fine-tuning-only control (0% sparsity). Paired vs the baseline and vs the control → `results/pruning/`. |
 | `run_distillation_study.py` | Student 8/16/32 (3× fewer parameters) trained on the 15 (split, seed) pairs in three variants: no teacher, logit KD, embedding KD; teacher = the baseline of the same run. Paired student vs teacher and KD vs no-KD → `results/distillation/`. |
+| `plot_overview.py` | One figure with all methods: weight memory (KiB) vs paired ΔEER with 95% CIs → `results/overview.{png,pdf,csv}`. |
 
 ### splits/
 - `split_seed42.json`: tuning split (used to choose the lr and the number of epochs).
@@ -75,6 +76,7 @@ runs/                    one folder per run: model, curves, history (not in git)
 .venv/bin/python -m experiments.run_quantization_study        # int8 PTQ of the 15 models
 .venv/bin/python -m experiments.run_pruning_study             # pruning (+ --summary-only)
 .venv/bin/python -m experiments.run_distillation_study        # 45 student runs (+ --summary-only)
+.venv/bin/python -m experiments.plot_overview                 # overview figure of all methods
 .venv/bin/python -m evaluation.evaluate_encoder               # baselines without training
 ```
 
@@ -83,7 +85,7 @@ EER 9.6% (95% bootstrap CI [6.6%, 14.0%]), record-level top-1 91.5%.
 Almost all of the variation comes from the split (std 4.9 pp), not from the seed (0.4 pp).
 
 ## Compression results (test, 15 runs, paired vs the baseline)
-Full tables with CIs and p-values in `results/<study>/summary.txt`.
+Full tables with CIs and p-values in `results/<study>/summary.txt`; all methods on one figure in `results/overview.png`.
 - Int8 PTQ, first conv block in float32/float16: 3.9× smaller weights, ΔEER ≈ 0. Full int8: unstable per run.
 - Unstructured pruning: one-shot fails already at 30%. Fine-tuned: +0.4 pp EER at 30%, +0.8 at 50%,
   +2.0 at 70%, +4.3 at 80%, +11.8 at 90%. Fine-tuning alone (0% control) changes nothing (ΔEER 0.00 pp).
