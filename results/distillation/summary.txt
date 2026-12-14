@@ -1,0 +1,33 @@
+Knowledge distillation, 15 runs per variant (5 person splits x 3 seeds), TEST set
+Teacher = baseline ECGEncoder 16/32/64; student = 8/16/32, same protocol (50 epochs, Adam lr 1e-3 cosine, last epoch).
+KD: logits w=0.5 T=4.0; embedding w=1.0 (1 - cosine).
+CIs and p-values are over the 5 split means (paired t-test on split-level deltas).
+cos = mean cosine between student and teacher embeddings of the same test beats.
+
+variant     params      MACs smaller     EER   95% CI bootstrap top1 beat top1 rec    cos
+teacher      26688   2752192   1.00x   9.58% [ 6.62%, 13.98%]    83.95%   91.54%  1.000
+none          8928    704096   2.99x  10.52% [ 7.58%, 14.80%]    81.72%   89.13% -0.023
+logits        8928    704096   2.99x   9.86% [ 7.35%, 13.78%]    82.76%   90.41% -0.024
+embedding     8928    704096   2.99x  10.62% [ 7.82%, 14.84%]    81.02%   89.47%  0.891
+
+Cost of the smaller network (student - teacher):
+comparison               metric      delta pp   95% CI bootstrap      p worse/better  max|d|
+none - teacher           EER            +0.94 [ +0.57,  +1.30]  0.009    13/2         2.33
+none - teacher           top1_beat      -2.23 [ -2.86,  -1.80]  0.002    13/2         5.62
+none - teacher           top1_record    -2.41 [ -5.73,  -0.29]  0.226     5/0        16.67
+logits - teacher         EER            +0.29 [ -0.33,  +0.91]  0.467     9/6         1.93
+logits - teacher         top1_beat      -1.19 [ -1.99,  -0.38]  0.058     9/4         3.49
+logits - teacher         top1_record    -1.14 [ -2.01,  -0.27]  0.096     4/0         6.25
+embedding - teacher      EER            +1.04 [ +0.66,  +1.36]  0.006    13/2         3.51
+embedding - teacher      top1_beat      -2.93 [ -4.57,  -1.59]  0.026    13/2         6.63
+embedding - teacher      top1_record    -2.08 [ -4.37,  +0.22]  0.187     6/2        14.58
+
+What the teacher adds (KD student - no-KD student):
+comparison               metric      delta pp   95% CI bootstrap      p worse/better  max|d|
+logits - none            EER            -0.65 [ -1.52,  +0.21]  0.267     4/10        2.82
+logits - none            top1_beat      +1.04 [ +0.80,  +1.48]  0.009     3/12        3.47
+logits - none            top1_record    +1.27 [ -0.53,  +3.77]  0.389     1/4        10.42
+embedding - none         EER            +0.10 [ -0.38,  +0.68]  0.761     7/8         1.95
+embedding - none         top1_beat      -0.70 [ -1.72,  +0.22]  0.272    10/5         4.97
+embedding - none         top1_record    +0.34 [ -2.62,  +2.79]  0.839     3/4        10.42
+worse/better = number of runs (of 15) where the first variant is worse/better

@@ -16,6 +16,11 @@ Monitored every epoch (on the UNSEEN val persons, never used to pick a checkpoin
 The train loss is measured after each epoch in eval mode (the running average in train mode is optimistic
 because BatchNorm uses batch statistics; it is kept as train_loss_running).
 Train loss (64 classes) and val loss (13 templates) are on different scales: compare trends, not values.
+
+Students (distillation study): --channels 8 16 32 gives a narrower network; --kd logits|embedding --teacher
+runs/<run>/model.pt adds a teacher term to the training objective (compression/distillation.py). The train
+loss measured in eval mode stays the plain cross-entropy (comparable with the baseline); the running train
+loss is the full objective.
 """
 import argparse
 import csv
@@ -33,6 +38,7 @@ import torch.nn as nn
 from torch.utils.data import DataLoader
 from tqdm import tqdm
 
+from compression.distillation import KD_MODES, DistillationLoss
 from data_processing.torch_dataset import ECGDataset
 from data_processing.beat_extraction import extract_beats_from_records
 from evaluation.evaluate_encoder import evaluate_prepared, load_split_paths, prepare_eval_set
@@ -47,6 +53,11 @@ def parse_args(argv=None):
     ap.add_argument("--lr", type=float, default=1e-3)
     ap.add_argument("--batch-size", type=int, default=32)
     ap.add_argument("--embedding-dim", type=int, default=128)
+    ap.add_argument("--channels", type=int, nargs=3, default=[16, 32, 64], help="conv channels of the 3 blocks")
+    ap.add_argument("--kd", choices=KD_MODES, default="none", help="distillation term (needs --teacher)")
+    ap.add_argument("--teacher", default=None, help="model.pt of the teacher (a trained baseline)")
+    ap.add_argument("--kd-weight", type=float, default=0.5)
+    ap.add_argument("--kd-temp", type=float, default=4.0, help="temperature (logits KD only)")
     ap.add_argument("--run-name", default=None, help="default: <split name>_seed<seed>")
     ap.add_argument("--quiet", action="store_true", help="no progress bars (for many runs in parallel)")
     return ap.parse_args(argv)
@@ -56,16 +67,20 @@ def set_seed(seed):
     random.seed(seed); np.random.seed(seed); torch.manual_seed(seed)
 
 
-def run_epoch(model, loader, criterion, optimizer=None, desc="", quiet=False):
-    """One pass over loader. Trains if an optimizer is given, otherwise only evaluates. Returns (loss, acc)."""
+def run_epoch(model, loader, criterion, optimizer=None, desc="", quiet=False, loss_fn=None):
+    """One pass over loader. Trains if an optimizer is given, otherwise only evaluates. Returns (loss, acc).
+    loss_fn(model, xb, yb) -> (loss, logits) replaces criterion(model(xb), yb) when given (distillation)."""
     training = optimizer is not None
     model.train(training)
     total_loss, correct, n = 0.0, 0, 0
     with torch.set_grad_enabled(training):
         bar = tqdm(loader, desc=desc, leave=False, disable=quiet)
         for xb, yb in bar:
-            logits = model(xb)
-            loss = criterion(logits, yb)
+            if loss_fn is not None:
+                loss, logits = loss_fn(model, xb, yb)
+            else:
+                logits = model(xb)
+                loss = criterion(logits, yb)
             if training:
                 optimizer.zero_grad()
                 loss.backward()
@@ -85,6 +100,15 @@ def make_embed_fn(model, batch_size=512):
         X = torch.tensor(X, dtype=torch.float32).unsqueeze(1)
         return torch.cat([model.get_embedding(X[i:i + batch_size]) for i in range(0, len(X), batch_size)]).numpy()
     return embed
+
+
+def load_model(path):
+    """ECGEncoder from a model.pt written by this script. Returns (model in eval mode, label_map)."""
+    ck = torch.load(path, weights_only=False)
+    model = ECGEncoder(n_classes=len(ck["label_map"]), embedding_dim=ck["args"]["embedding_dim"],
+                       channels=ck["args"].get("channels", (16, 32, 64)))
+    model.load_state_dict(ck["model"])
+    return model.eval(), ck["label_map"]
 
 
 def plot_history(history, path, title):
@@ -125,8 +149,14 @@ def train_and_evaluate(args):
               f"{len(label_map)} persons | val {len(split['val_persons'])} unseen persons")
 
     # ---- model, loss, optimizer, schedule ----
-    model = ECGEncoder(n_classes=len(label_map), embedding_dim=args.embedding_dim)
+    model = ECGEncoder(n_classes=len(label_map), embedding_dim=args.embedding_dim, channels=args.channels)
     criterion = nn.CrossEntropyLoss()
+    loss_fn = None
+    if args.kd != "none":
+        teacher, teacher_labels = load_model(args.teacher)
+        assert teacher_labels == label_map, "teacher was trained on other train persons"
+        assert teacher.embedding.out_features == args.embedding_dim
+        loss_fn = DistillationLoss(teacher, args.kd, weight=args.kd_weight, temperature=args.kd_temp)
     optimizer = torch.optim.Adam(model.parameters(), lr=args.lr)
     scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=args.epochs)   # lr -> 0 at the end
 
@@ -140,7 +170,7 @@ def train_and_evaluate(args):
         t0 = time.time()
         lr = optimizer.param_groups[0]["lr"]
         running_loss, _ = run_epoch(model, train_loader, criterion, optimizer,
-                                    desc=f"epoch {epoch}/{args.epochs}", quiet=args.quiet)
+                                    desc=f"epoch {epoch}/{args.epochs}", quiet=args.quiet, loss_fn=loss_fn)
         scheduler.step()
         train_loss, train_acc = run_epoch(model, train_eval_loader, criterion, desc="train loss", quiet=args.quiet)
         res = evaluate_prepared(make_embed_fn(model), val_eval)
@@ -161,7 +191,8 @@ def train_and_evaluate(args):
     torch.save({"model": model.state_dict(), "args": vars(args), "label_map": label_map}, out_dir / "model.pt")
     test_res = evaluate_prepared(make_embed_fn(model), prepare_eval_set(split["test_gallery"], split["test_probe"]))
     results = {"run": run_name, "split": args.split, "seed": args.seed, "epochs": args.epochs, "lr": args.lr,
-               "val": res, "test": test_res}
+               "channels": args.channels, "kd": args.kd, "teacher": args.teacher, "kd_weight": args.kd_weight,
+               "kd_temp": args.kd_temp, "val": res, "test": test_res}
     with open(out_dir / "results.json", "w") as f:
         json.dump(results, f, indent=2)
     print(f"{run_name}: TEST EER {test_res['EER']:6.2%} | top-1 beat {test_res['top1_beat']:6.2%} "
