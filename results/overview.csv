@@ -1,11 +1,14 @@
 method,label,kib,d_eer_pp,ci_lo_pp,ci_hi_pp,p
 int8 PTQ,all int8,26.600,-0.203,-1.671,1.060,0.807
 int8 PTQ,1st block fp16,26.700,0.010,-0.012,0.036,0.501
-pruning + fine-tuning,30%,73.516,0.411,0.329,0.494,0.001
-pruning + fine-tuning,50%,53.031,0.809,-0.104,1.745,0.215
-pruning + fine-tuning,70%,32.547,2.001,-0.413,4.186,0.205
-pruning + fine-tuning,80%,22.297,4.340,2.445,6.547,0.020
-pruning + fine-tuning,90%,12.055,11.830,9.521,14.515,0.001
+pruning (weights) + fine-tuning,30%,73.516,0.411,0.329,0.494,0.001
+pruning (weights) + fine-tuning,50%,53.031,0.809,-0.104,1.745,0.215
+pruning (weights) + fine-tuning,70%,32.547,2.001,-0.413,4.186,0.205
+pruning (weights) + fine-tuning,80%,22.297,4.340,2.445,6.547,0.020
+pruning (weights) + fine-tuning,90%,12.055,11.830,9.521,14.515,0.001
+pruning (channels) + fine-tuning,12/24/48,65.188,0.655,0.079,1.202,0.115
+pruning (channels) + fine-tuning,8/16/32,34.875,2.485,1.384,4.034,0.032
+pruning (channels) + fine-tuning,4/8/16,13.312,8.314,4.172,11.846,0.018
 distillation (student 8/16/32),no KD,34.875,0.939,0.567,1.295,0.009
 distillation (student 8/16/32),logit KD,34.875,0.287,-0.334,0.908,0.467
 distillation (student 8/16/32),embedding KD,34.875,1.039,0.659,1.364,0.006

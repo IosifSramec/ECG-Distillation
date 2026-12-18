@@ -49,6 +49,7 @@ runs/                    one folder per run: model, curves, history (not in git)
 |---|---|
 | `quantization.py` | Post-training static int8 quantization (PyTorch FX, qnnpack backend): fuses Conv+BN+ReLU, calibrates on train beats, converts to int8. Optional `float_layers` keep chosen layers in float32 (mixed precision). Also size helpers (weight bytes, saved file size) and the float-vs-int8 embedding fidelity (cosine). |
 | `pruning.py` | Unstructured magnitude pruning, layer-wise L1 (3 conv + embedding Linear; biases, BatchNorm and classifier untouched). `fine_tune()` trains the pruned model a few epochs with the masks fixed, so pruned weights stay zero. Counters for total / non-zero weights. |
+| `structured_pruning.py` | Channel pruning: removes whole output channels of every conv block (smallest \|BatchNorm γ\|, same fraction per block) and rebuilds the network narrower, keeping the trained weights of the kept channels. Real reduction of parameters and MACs. |
 | `distillation.py` | `DistillationLoss`: training objective of a student with a frozen teacher. `none` = plain cross-entropy (control), `logits` = soft-target KD (Hinton, temperature T), `embedding` = cross-entropy + (1 − cosine) between student and teacher embeddings. |
 
 ### experiments/
@@ -59,6 +60,7 @@ runs/                    one folder per run: model, curves, history (not in git)
 | `run_baseline_study.py` | 5 splits × 3 seeds = 15 runs in parallel, then the test summary with confidence intervals over the 5 split means → `results/baseline/runs.csv`, `results/baseline/summary.txt`. `--summary-only` only rebuilds the summary. |
 | `run_quantization_study.py` | Int8 PTQ of the 15 baseline models (no retraining), two variants: all layers int8, and first conv block kept in float32. Paired comparison with the float32 models on the same test persons → `results/quantization/runs.csv`, `results/quantization/summary.txt`. |
 | `run_pruning_study.py` | Pruning of the 15 baseline models at 30/50/70/80/90% sparsity, one-shot and fine-tuned (10 epochs, lr 1e-4), plus the fine-tuning-only control (0% sparsity). Paired vs the baseline and vs the control → `results/pruning/`. |
+| `run_structured_pruning_study.py` | Channel pruning of the 15 baseline models, 25/50/75% of the channels removed (12/24/48, 8/16/32, 4/8/16), one-shot and fine-tuned, plus the 0% control. At 50% the network equals the distillation student → also compared with the students → `results/structured_pruning/`. |
 | `run_distillation_study.py` | Student 8/16/32 (3× fewer parameters) trained on the 15 (split, seed) pairs in three variants: no teacher, logit KD, embedding KD; teacher = the baseline of the same run. Paired student vs teacher and KD vs no-KD → `results/distillation/`. |
 | `plot_overview.py` | One figure with all methods: weight memory (KiB) vs paired ΔEER with 95% CIs → `results/overview.{png,pdf,csv}`. |
 
@@ -75,6 +77,7 @@ runs/                    one folder per run: model, curves, history (not in git)
 .venv/bin/python -m experiments.run_baseline_study --summary-only
 .venv/bin/python -m experiments.run_quantization_study        # int8 PTQ of the 15 models
 .venv/bin/python -m experiments.run_pruning_study             # pruning (+ --summary-only)
+.venv/bin/python -m experiments.run_structured_pruning_study  # channel pruning (+ --summary-only)
 .venv/bin/python -m experiments.run_distillation_study        # 45 student runs (+ --summary-only)
 .venv/bin/python -m experiments.plot_overview                 # overview figure of all methods
 .venv/bin/python -m evaluation.evaluate_encoder               # baselines without training
@@ -89,5 +92,7 @@ Full tables with CIs and p-values in `results/<study>/summary.txt`; all methods 
 - Int8 PTQ, first conv block in float32/float16: 3.9× smaller weights, ΔEER ≈ 0. Full int8: unstable per run.
 - Unstructured pruning: one-shot fails already at 30%. Fine-tuned: +0.4 pp EER at 30%, +0.8 at 50%,
   +2.0 at 70%, +4.3 at 80%, +11.8 at 90%. Fine-tuning alone (0% control) changes nothing (ΔEER 0.00 pp).
+- Structured (channel) pruning, fine-tuned: +0.7 pp EER at 12/24/48 (1.6× smaller), +2.5 pp at 8/16/32
+  (3.0×), +8.3 pp at 4/8/16 (7.8×). One-shot: +7 to +19 pp.
 - Distillation, student 8/16/32 (3.0× fewer parameters, 3.9× fewer MACs): no teacher +0.9 pp EER,
   logit KD +0.3 pp (n.s.), embedding KD +1.0 pp.
